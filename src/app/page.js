@@ -71,6 +71,7 @@ export default function Home() {
   const [formData, setFormData] = useState({
     category: 'Dining Tables',
     sku: '',
+    seater: '',
     name: '',
     image_base64: '',
     notes: '',
@@ -292,6 +293,7 @@ export default function Home() {
     setFormData({
       category: defaultCat,
       sku: generateSmartSku(defaultCat),
+      seater: '',
       name: '',
       image_base64: '',
       notes: '',
@@ -361,6 +363,8 @@ export default function Home() {
         : null;
     const parsedHei = formData.dimHeight ? Math.round(parseFloat(formData.dimHeight)) : null;
 
+    const parsedSeater = formData.seater ? Math.max(1, Math.round(parseInt(formData.seater, 10) || 0)) : null;
+
     const secCftVal = formData.secondaryWood ? parseFloat(formData.secondaryWood.wood_cft) || 0 : 0;
     const secMultVal = formData.secondaryWood ? parseFloat(formData.secondaryWood.multiplier) || 0 : 0;
     const cleanSecondaryWood =
@@ -394,21 +398,33 @@ export default function Home() {
       modified_at: new Date().toISOString()
     };
 
+    const extendedPayload = {
+      ...basePayload,
+      dim_shape: activeShape,
+      secondary_wood: cleanSecondaryWood,
+      seater: parsedSeater
+    };
+
     try {
-      let { error } = await supabase
-        .from('product_master')
-        .upsert({ ...basePayload, dim_shape: activeShape, secondary_wood: cleanSecondaryWood });
+      let { error } = await supabase.from('product_master').upsert(extendedPayload);
 
-      if (error && error.message?.toLowerCase().includes('secondary_wood')) {
-        const retryWithoutSec = await supabase
-          .from('product_master')
-          .upsert({ ...basePayload, dim_shape: activeShape });
-        error = retryWithoutSec.error;
-      }
+      // Progressive fallback if any optional column hasn't been added to product_master yet
+      if (error) {
+        const msg = (error.message || '').toLowerCase();
+        if (msg.includes('seater') || msg.includes('secondary_wood') || msg.includes('dim_shape')) {
+          const fallbackPayload = { ...basePayload };
+          if (!msg.includes('dim_shape')) fallbackPayload.dim_shape = activeShape;
+          if (!msg.includes('secondary_wood')) fallbackPayload.secondary_wood = cleanSecondaryWood;
+          if (!msg.includes('seater')) fallbackPayload.seater = parsedSeater;
 
-      if (error && error.message?.toLowerCase().includes('dim_shape')) {
-        const retryBase = await supabase.from('product_master').upsert(basePayload);
-        error = retryBase.error;
+          const retry1 = await supabase.from('product_master').upsert(fallbackPayload);
+          if (retry1.error) {
+            const retry2 = await supabase.from('product_master').upsert(basePayload);
+            error = retry2.error;
+          } else {
+            error = null;
+          }
+        }
       }
 
       if (error) throw error;
@@ -430,6 +446,7 @@ export default function Home() {
       setEditingSku(cleanSku);
       setFormData(prev => ({
         ...prev,
+        seater: parsedSeater ? String(parsedSeater) : '',
         secondaryWood: cleanSecondaryWood,
         lastConfiguredPrice: calculatedSellPrice,
         priceHistory: updatedHistory
@@ -456,6 +473,7 @@ export default function Home() {
     setFormData({
       category: product.category || categoryMaster[0]?.name || 'Dining Tables',
       sku: product.sku,
+      seater: product.seater ? String(product.seater) : '',
       name: product.name || '',
       image_base64: product.image_base64 || '',
       notes: product.notes || '',
@@ -488,6 +506,7 @@ export default function Home() {
     setFormData({
       category: product.category || categoryMaster[0]?.name || 'Dining Tables',
       sku: newSku,
+      seater: product.seater ? String(product.seater) : '',
       name: `${product.name} (Copy)`,
       image_base64: '',
       notes: product.notes || '',
@@ -555,12 +574,14 @@ export default function Home() {
     const secWoodName = p.secondary_wood?.wood_type_id
       ? woodMaster.find(w => String(w.id) === String(p.secondary_wood.wood_type_id))?.name?.toLowerCase() || ''
       : '';
+    const seaterLabel = p.seater ? `${p.seater}s ${p.seater} seater` : '';
     return (
       p.sku?.toLowerCase().includes(q) ||
       p.name?.toLowerCase().includes(q) ||
       p.category?.toLowerCase().includes(q) ||
       woodName.includes(q) ||
       secWoodName.includes(q) ||
+      seaterLabel.includes(q) ||
       p.notes?.toLowerCase().includes(q)
     );
   });
@@ -780,7 +801,7 @@ export default function Home() {
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search SKU, product name, wood, category..."
+                  placeholder="Search SKU, product name, wood, seater..."
                   className="w-full px-3.5 py-2 text-sm border border-[#dcd3c9] rounded-md focus:outline-none focus:border-[#171512]"
                 />
               </div>
@@ -837,6 +858,8 @@ export default function Home() {
                               secWoodName && secWoodName !== woodName
                                 ? `${woodName} + ${secWoodName}`
                                 : woodName;
+
+                            const seaterNum = item.seater ? parseInt(item.seater, 10) : null;
 
                             const { quotePrice, exGstPrice } = calculateDynamicPrice(item);
                             const historyList = Array.isArray(item.price_history)
@@ -959,11 +982,16 @@ export default function Home() {
                                       {item.name}
                                     </h3>
 
-                                    {/* Line 1: Bold Wood Badge */}
-                                    <div className="mb-2">
+                                    {/* Line 1: Bold Wood Badge + Optional Seater Badge */}
+                                    <div className="mb-2 flex flex-wrap items-center gap-1.5">
                                       <span className="inline-flex items-center px-2.5 py-0.5 rounded bg-[#171512] text-white text-[11px] font-bold tracking-wide">
                                         {woodBadgeLabel}
                                       </span>
+                                      {seaterNum > 0 && (
+                                        <span className="inline-flex items-center px-2.5 py-0.5 rounded bg-[#f4f1eb] border border-[#dcd3c9] text-[#171512] text-[11px] font-bold tracking-wide">
+                                          {seaterNum} Seater
+                                        </span>
+                                      )}
                                     </div>
 
                                     {/* Line 2: Compact Dual Dimensions (Inches + Ft/In) */}

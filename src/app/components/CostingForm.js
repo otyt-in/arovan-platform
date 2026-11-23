@@ -16,6 +16,8 @@ const FALLBACK_CATEGORIES = [
   'Custom'
 ];
 
+const SEATER_PRESETS = [1, 2, 3, 4, 6, 8, 10, 12];
+
 export default function CostingForm({
   formData,
   setFormData,
@@ -354,6 +356,8 @@ export default function CostingForm({
       )
     : 0;
 
+  const currentSeaterNum = formData.seater ? parseInt(formData.seater, 10) : null;
+
   return (
     <div className="space-y-6">
       {/* SECTION 1: PRODUCT IDENTITY */}
@@ -367,7 +371,7 @@ export default function CostingForm({
           </h2>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
           <div>
             <label className="block text-[11px] font-bold text-[#4a433b] mb-1.5">
               Category
@@ -414,6 +418,67 @@ export default function CostingForm({
               className="w-full p-2.5 text-sm font-mono font-semibold border border-[#dcd3c9] rounded-md focus:outline-none focus:border-[#171512]"
             />
           </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="text-[11px] font-bold text-[#4a433b]">
+                Seater <span className="font-normal text-[#746b61]">(Optional)</span>
+              </label>
+              {formData.seater && (
+                <button
+                  type="button"
+                  onClick={() => handleChange('seater', '')}
+                  className="text-[10px] font-semibold text-[#746b61] hover:text-[#171512] underline"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+            <div className="relative">
+              <input
+                type="number"
+                min="1"
+                step="1"
+                value={formData.seater || ''}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  handleChange(
+                    'seater',
+                    val === '' ? '' : String(Math.max(1, Math.round(Number(val) || 1)))
+                  );
+                }}
+                placeholder="e.g. 6"
+                className="w-full p-2.5 pr-14 text-sm border border-[#dcd3c9] rounded-md focus:outline-none focus:border-[#171512]"
+              />
+              <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-[#746b61]">
+                Seater
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Quick Seater Chips */}
+        <div className="flex flex-wrap items-center gap-1.5 mb-4">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-[#746b61] mr-1">
+            Quick Seater:
+          </span>
+          {SEATER_PRESETS.map(num => {
+            const selected = currentSeaterNum === num;
+            return (
+              <button
+                key={num}
+                type="button"
+                onClick={() => handleChange('seater', selected ? '' : String(num))}
+                className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold transition ${
+                  selected
+                    ? 'bg-[#171512] text-white'
+                    : 'bg-[#f4f1eb] text-[#5c5349] hover:bg-[#e8e1d7]'
+                }`}
+              >
+                {num}S
+              </button>
+            );
+          })}
         </div>
 
         <div className="mb-4">
@@ -424,7 +489,7 @@ export default function CostingForm({
             type="text"
             value={formData.name}
             onChange={(e) => handleChange('name', e.target.value)}
-            placeholder="e.g. Vera Tufted Dining Chair"
+            placeholder="e.g. Aura Dining Table"
             className="w-full p-2.5 text-sm border border-[#dcd3c9] rounded-md focus:outline-none focus:border-[#171512]"
           />
         </div>
