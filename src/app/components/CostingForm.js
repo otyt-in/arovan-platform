@@ -38,6 +38,11 @@ export default function CostingForm({
 
   const activeShape = formData.dimShape || 'rectangular';
 
+  const selectedWoodObj = (woodMaster || []).find(
+    w => String(w.id) === String(formData.woodTypeId)
+  );
+  const isSqFtWood = selectedWoodObj?.pricing_unit === 'sqft';
+
   const findRuleMultiplier = (cat, woodId) => {
     if (!Array.isArray(categoryWoodRules) || !woodId) return null;
     const match = categoryWoodRules.find(
@@ -69,6 +74,10 @@ export default function CostingForm({
 
   // --- SECONDARY WOOD HELPERS ---
   const secondaryWood = formData.secondaryWood || null;
+  const secWoodObj = secondaryWood
+    ? (woodMaster || []).find(w => String(w.id) === String(secondaryWood.wood_type_id))
+    : null;
+  const isSecSqFtWood = secWoodObj?.pricing_unit === 'sqft';
 
   const handleEnableSecondaryWood = () => {
     if (!Array.isArray(woodMaster) || woodMaster.length === 0) {
@@ -206,6 +215,8 @@ export default function CostingForm({
       : lenIn > 0 && widIn > 0
       ? (lenIn * widIn) / 144
       : 0;
+
+  const roundedTopAreaStr = topAreaSqFt > 0 ? String(Number(topAreaSqFt.toFixed(2))) : '';
 
   // --- DYNAMIC ADD-ONS HANDLERS ---
   const currentAddons = Array.isArray(formData.addons) ? formData.addons : [];
@@ -719,7 +730,7 @@ export default function CostingForm({
           </h2>
         </div>
 
-        {/* PRIMARY WOOD, MULTIPLIER & PACKAGING */}
+        {/* PRIMARY WOOD, QUANTITY/AREA, RATE & PACKAGING */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pb-4">
           <div>
             <label className="block text-[11px] font-bold text-[#4a433b] mb-1.5">
@@ -737,9 +748,21 @@ export default function CostingForm({
           </div>
 
           <div>
-            <label className="block text-[11px] font-bold text-[#4a433b] mb-1.5">
-              Wood Quantity (CFT)
-            </label>
+            <div className="flex items-center justify-between gap-1 mb-1.5">
+              <label className="text-[11px] font-bold text-[#4a433b]">
+                {isSqFtWood ? 'Slab Area (Sq Ft)' : 'Wood Quantity (CFT)'}
+              </label>
+              {isSqFtWood && roundedTopAreaStr && (
+                <button
+                  type="button"
+                  onClick={() => handleChange('woodCft', roundedTopAreaStr)}
+                  className="text-[10px] font-bold text-emerald-700 underline hover:text-[#171512]"
+                  title="Fill from Top Area in Section 2"
+                >
+                  Use {topAreaSqFt.toFixed(1)}
+                </button>
+              )}
+            </div>
             <input
               type="number"
               step="0.01"
@@ -753,7 +776,7 @@ export default function CostingForm({
           <div>
             <div className="flex items-center justify-between gap-1 mb-1.5">
               <label className="text-[11px] font-bold text-[#4a433b]">
-                Multiplier (₹)
+                {isSqFtWood ? 'Rate (₹/Sq Ft)' : 'Multiplier (₹)'}
               </label>
               {activeRuleMult !== null ? (
                 isCustomOverride ? (
@@ -784,7 +807,13 @@ export default function CostingForm({
               onChange={(e) =>
                 setFormData(prev => ({ ...prev, multiplier: e.target.value }))
               }
-              placeholder={activeRuleMult ? activeRuleMult : 'Manual ₹/CFT'}
+              placeholder={
+                activeRuleMult
+                  ? activeRuleMult
+                  : isSqFtWood
+                  ? 'e.g. 3000 /sqft'
+                  : 'Manual ₹/CFT'
+              }
               className="w-full p-2.5 text-sm font-semibold border border-[#dcd3c9] rounded-md focus:outline-none focus:border-[#171512]"
             />
           </div>
@@ -846,7 +875,7 @@ export default function CostingForm({
 
                 <div className="sm:col-span-3">
                   <label className="block text-[10px] font-bold text-[#4a433b] mb-1">
-                    Quantity (CFT)
+                    {isSecSqFtWood ? 'Slab Area (Sq Ft)' : 'Quantity (CFT)'}
                   </label>
                   <input
                     type="number"
@@ -861,7 +890,7 @@ export default function CostingForm({
                 <div className="sm:col-span-3">
                   <div className="flex items-center justify-between gap-1 mb-1">
                     <label className="text-[10px] font-bold text-[#4a433b]">
-                      Multiplier (₹)
+                      {isSecSqFtWood ? 'Rate (₹/Sq Ft)' : 'Multiplier (₹)'}
                     </label>
                     {secRuleMult !== null ? (
                       isSecCustomOverride ? (
@@ -885,7 +914,7 @@ export default function CostingForm({
                     type="number"
                     value={secondaryWood.multiplier}
                     onChange={(e) => handleSecondaryWoodChange('multiplier', e.target.value)}
-                    placeholder={secRuleMult ? secRuleMult : 'Manual ₹/CFT'}
+                    placeholder={secRuleMult ? secRuleMult : 'Manual rate'}
                     className="w-full h-9 px-2.5 text-xs font-semibold bg-white border border-[#dcd3c9] rounded focus:outline-none focus:border-[#171512]"
                   />
                 </div>

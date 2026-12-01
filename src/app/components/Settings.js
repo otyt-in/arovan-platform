@@ -153,7 +153,12 @@ export default function Settings({
 
   useEffect(() => {
     if (woodMaster) {
-      setWoods(woodMaster);
+      setWoods(
+        woodMaster.map(w => ({
+          ...w,
+          pricing_unit: w.pricing_unit === 'sqft' ? 'sqft' : 'cft'
+        }))
+      );
       const initialWoodId = newRuleWoodId || (woodMaster[0]?.id ? String(woodMaster[0].id) : '');
       if (!newRuleWoodId && initialWoodId) {
         setNewRuleWoodId(initialWoodId);
@@ -346,7 +351,7 @@ export default function Settings({
   };
 
   const addWoodRow = () => {
-    setWoods([...woods, { name: '', rate_per_cft: 0, isNew: true }]);
+    setWoods([...woods, { name: '', rate_per_cft: 0, pricing_unit: 'cft', isNew: true }]);
   };
 
   const deleteWoodRow = async (index) => {
@@ -465,26 +470,46 @@ export default function Settings({
         await supabase.from('category_wood_rules').update({ category: newName }).eq('category', marker);
       }
 
-      // 2. Save Woods
+      // 2. Save Woods (with graceful fallback if pricing_unit column isn't added yet)
       const existingWoods = woods.filter(w => w.id && w.name.trim() !== '');
       const newWoods = woods
         .filter(w => !w.id && w.name.trim() !== '')
-        .map(({ name, rate_per_cft }) => ({
+        .map(({ name, rate_per_cft, pricing_unit }) => ({
           name: name.trim(),
-          rate_per_cft: rate_per_cft || 0
+          rate_per_cft: rate_per_cft || 0,
+          pricing_unit: pricing_unit === 'sqft' ? 'sqft' : 'cft'
         }));
 
       if (existingWoods.length > 0) {
-        const cleanExistingWoods = existingWoods.map(({ id, name, rate_per_cft }) => ({
+        const cleanExistingWithUnit = existingWoods.map(({ id, name, rate_per_cft, pricing_unit }) => ({
           id,
           name: name.trim(),
-          rate_per_cft: rate_per_cft || 0
+          rate_per_cft: rate_per_cft || 0,
+          pricing_unit: pricing_unit === 'sqft' ? 'sqft' : 'cft'
         }));
-        const { error } = await supabase.from('wood_master').upsert(cleanExistingWoods);
+        let { error } = await supabase.from('wood_master').upsert(cleanExistingWithUnit);
+        if (error && error.message?.toLowerCase().includes('pricing_unit')) {
+          const cleanExistingBase = existingWoods.map(({ id, name, rate_per_cft }) => ({
+            id,
+            name: name.trim(),
+            rate_per_cft: rate_per_cft || 0
+          }));
+          const retry = await supabase.from('wood_master').upsert(cleanExistingBase);
+          error = retry.error;
+        }
         if (error) throw error;
       }
+
       if (newWoods.length > 0) {
-        const { error } = await supabase.from('wood_master').insert(newWoods);
+        let { error } = await supabase.from('wood_master').insert(newWoods);
+        if (error && error.message?.toLowerCase().includes('pricing_unit')) {
+          const newWoodsBase = newWoods.map(({ name, rate_per_cft }) => ({
+            name,
+            rate_per_cft
+          }));
+          const retry = await supabase.from('wood_master').insert(newWoodsBase);
+          error = retry.error;
+        }
         if (error) throw error;
       }
 
@@ -1050,13 +1075,14 @@ export default function Settings({
       {activeTab === 'woods' && (
         <div className="p-6">
           <div className="mb-4 p-3 bg-[#f4f1eb] rounded-md text-xs text-[#5c5349]">
-            Manage your wood species and base reference rates here; these pre-fill multipliers in <strong>Cat × Wood Rules</strong>.
+            Set each wood to <strong>Per CFT</strong> (volume) or <strong>Per Sq Ft</strong> (slabs like Monkey Pod). Base reference rates pre-fill multipliers in <strong>Cat × Wood Rules</strong>.
           </div>
 
           <div className="space-y-3">
             <div className="hidden sm:grid sm:grid-cols-12 gap-3 text-[10px] font-bold uppercase tracking-wider text-[#746b61] px-2">
-              <div className="col-span-7">Wood Species</div>
-              <div className="col-span-4">Base Reference Multiplier (₹ / CFT)</div>
+              <div className="col-span-5">Wood Species</div>
+              <div className="col-span-3">Pricing Basis</div>
+              <div className="col-span-3">Base Rate (₹)</div>
               <div className="col-span-1 text-right">Action</div>
             </div>
 
@@ -1065,17 +1091,28 @@ export default function Settings({
                 key={wood.id || `new-wood-${idx}`}
                 className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center p-3 sm:p-2 border sm:border-0 border-[#e1d8cd] rounded-md bg-[#faf8f5] sm:bg-transparent"
               >
-                <div className="sm:col-span-7">
+                <div className="sm:col-span-5">
                   <input
                     type="text"
                     value={wood.name}
                     onChange={(e) => handleWoodChange(idx, 'name', e.target.value)}
-                    placeholder="e.g. Dandeli Teak"
+                    placeholder="e.g. Monkey Pod Slab"
                     className="w-full p-2 text-sm border border-[#dcd3c9] rounded-md focus:outline-none focus:border-[#171512]"
                   />
                 </div>
 
-                <div className="sm:col-span-4">
+                <div className="sm:col-span-3">
+                  <select
+                    value={wood.pricing_unit || 'cft'}
+                    onChange={(e) => handleWoodChange(idx, 'pricing_unit', e.target.value)}
+                    className="w-full p-2 text-xs font-semibold bg-white border border-[#dcd3c9] rounded-md focus:outline-none focus:border-[#171512]"
+                  >
+                    <option value="cft">Per CFT</option>
+                    <option value="sqft">Per Sq Ft (Slab)</option>
+                  </select>
+                </div>
+
+                <div className="sm:col-span-3">
                   <input
                     type="number"
                     value={wood.rate_per_cft || ''}
@@ -1112,7 +1149,7 @@ export default function Settings({
       {activeTab === 'rules' && (
         <div className="p-6 space-y-5">
           <div className="p-3 bg-[#f4f1eb] rounded-md text-xs text-[#5c5349]">
-            Pick a <strong>Wood Type</strong> first—the multiplier pre-fills from the wood&apos;s base rate or existing rule so you can adjust it per <strong>Product Category</strong>. Click <strong>Save &amp; Recalculate All</strong> at top right to sync saved products.
+            Pick a <strong>Wood Type</strong> first—the rate/multiplier pre-fills from the wood&apos;s base rate or existing rule so you can adjust it per <strong>Product Category</strong>. Click <strong>Save &amp; Recalculate All</strong> at top right to sync saved products.
           </div>
 
           {/* Quick-Add Bar: Wood Type first, Product Category second */}
@@ -1130,7 +1167,9 @@ export default function Settings({
                 className="w-full h-9 px-2.5 text-xs bg-white border border-[#dcd3c9] rounded-md focus:outline-none focus:border-[#171512]"
               >
                 {woods.map(w => (
-                  <option key={w.id} value={w.id}>{w.name}</option>
+                  <option key={w.id} value={w.id}>
+                    {w.name} ({w.pricing_unit === 'sqft' ? '₹/sqft' : '₹/CFT'})
+                  </option>
                 ))}
               </select>
             </div>
@@ -1152,13 +1191,13 @@ export default function Settings({
 
             <div className="sm:col-span-2">
               <label className="block text-[10px] font-bold uppercase tracking-wider text-[#746b61] mb-1">
-                Multiplier (₹/CFT)
+                Rate / Mult (₹)
               </label>
               <input
                 type="number"
                 value={newRuleMult}
                 onChange={(e) => setNewRuleMult(e.target.value)}
-                placeholder="e.g. 14000"
+                placeholder="e.g. 3000"
                 className="w-full h-9 px-2.5 text-xs font-semibold bg-white border border-[#dcd3c9] rounded-md focus:outline-none focus:border-[#171512]"
               />
             </div>
@@ -1233,8 +1272,9 @@ export default function Settings({
           ) : (
             <div className="space-y-3">
               {woodGroupsSorted.map(([woodKey, woodRules]) => {
-                const woodName =
-                  woods.find(w => String(w.id) === woodKey)?.name || 'Wood';
+                const woodObj = woods.find(w => String(w.id) === woodKey);
+                const woodName = woodObj?.name || 'Wood';
+                const unitLabel = woodObj?.pricing_unit === 'sqft' ? '₹ / sq ft' : '₹ / CFT';
                 const isOpen =
                   ruleCategorySearch.trim() !== '' || selectedWoodFilter !== 'all'
                     ? true
@@ -1257,7 +1297,7 @@ export default function Settings({
                       <div className="flex items-center gap-2.5">
                         <span className="text-xs font-bold text-[#171512]">{woodName}</span>
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#e8e1d7] text-[#5c5349]">
-                          {sortedWoodRules.length} {sortedWoodRules.length === 1 ? 'category' : 'categories'}
+                          {sortedWoodRules.length} {sortedWoodRules.length === 1 ? 'category' : 'categories'} • {unitLabel}
                         </span>
                       </div>
                       <span className="text-[11px] font-bold text-[#746b61]">

@@ -408,7 +408,6 @@ export default function Home() {
     try {
       let { error } = await supabase.from('product_master').upsert(extendedPayload);
 
-      // Progressive fallback if any optional column hasn't been added to product_master yet
       if (error) {
         const msg = (error.message || '').toLowerCase();
         if (msg.includes('seater') || msg.includes('secondary_wood') || msg.includes('dim_shape')) {

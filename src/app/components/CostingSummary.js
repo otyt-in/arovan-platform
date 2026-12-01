@@ -8,11 +8,12 @@ export default function CostingSummary({
   onReset,
   isClientView
 }) {
-  // 1. Primary Wood Value = CFT * Multiplier
+  // 1. Primary Wood Value = Quantity/Area * Rate/Multiplier
   const woodCft = parseFloat(formData.woodCft) || 0;
   const multiplier = parseFloat(formData.multiplier) || 0;
-  const primaryWoodName =
-    woodMaster?.find(w => String(w.id) === String(formData.woodTypeId))?.name || 'Primary Wood';
+  const primaryWoodObj = woodMaster?.find(w => String(w.id) === String(formData.woodTypeId));
+  const primaryWoodName = primaryWoodObj?.name || 'Primary Wood';
+  const isPrimarySqFt = primaryWoodObj?.pricing_unit === 'sqft';
   const baseWoodCost = woodCft * multiplier;
 
   // 1b. Optional Secondary Wood Value
@@ -20,10 +21,11 @@ export default function CostingSummary({
   const secCft = secWoodObj ? parseFloat(secWoodObj.wood_cft) || 0 : 0;
   const secMult = secWoodObj ? parseFloat(secWoodObj.multiplier) || 0 : 0;
   const secWoodCost = secCft * secMult;
-  const secWoodName = secWoodObj
-    ? woodMaster?.find(w => String(w.id) === String(secWoodObj.wood_type_id))?.name ||
-      'Secondary Wood'
-    : '';
+  const secMasterObj = secWoodObj
+    ? woodMaster?.find(w => String(w.id) === String(secWoodObj.wood_type_id))
+    : null;
+  const secWoodName = secMasterObj?.name || 'Secondary Wood';
+  const isSecSqFt = secMasterObj?.pricing_unit === 'sqft';
 
   // 2. Unified Dynamic Components List (Single source of truth)
   const currentAddons = Array.isArray(formData.addons) ? formData.addons : [];
@@ -71,6 +73,13 @@ export default function CostingSummary({
   const priceHistory = Array.isArray(formData.priceHistory) ? formData.priceHistory.slice(0, 3) : [];
   const lastSavedPrice = parseFloat(formData.lastConfiguredPrice) || 0;
 
+  const primaryWoodLabel =
+    secWoodCost > 0
+      ? `Wood (${primaryWoodName})`
+      : isPrimarySqFt && woodCft > 0
+      ? `Slab Value (${woodCft} sqft)`
+      : 'Base Wood Value';
+
   return (
     <div className="space-y-6 sticky top-24">
       {/* SECTION 4: COST SUMMARY */}
@@ -98,9 +107,7 @@ export default function CostingSummary({
           <>
             <div className="space-y-3 text-sm border-b border-[#e1d8cd] pb-4 mb-5">
               <div className="flex justify-between items-center">
-                <span className="text-[#5c5349] font-medium">
-                  {secWoodCost > 0 ? `Wood (${primaryWoodName})` : 'Base Wood Value'}
-                </span>
+                <span className="text-[#5c5349] font-medium">{primaryWoodLabel}</span>
                 <span className="font-bold text-[#171512]">
                   ₹{Math.round(baseWoodCost).toLocaleString()}
                 </span>
@@ -109,7 +116,7 @@ export default function CostingSummary({
               {secWoodCost > 0 && (
                 <div className="flex justify-between items-center">
                   <span className="text-[#5c5349] font-medium">
-                    Wood ({secWoodName})
+                    Wood ({secWoodName}{isSecSqFt && secCft > 0 ? `, ${secCft} sqft` : ''})
                   </span>
                   <span className="font-bold text-[#171512]">
                     ₹{Math.round(secWoodCost).toLocaleString()}
