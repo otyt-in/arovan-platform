@@ -21,7 +21,7 @@ const FALLBACK_PREFIXES = {
 };
 
 // ROLE-BASED ACCESS LISTS (Lowercase)
-const ADMIN_EMAILS = ['arovan011@gmail.com'];
+const ADMIN_EMAILS = ['arovan011@gmail.com', 'blrstore_admin@arovan.in'];
 const FREELANCER_EMAILS = ['freelancer@arovan.com'];
 
 // Helper: Convert whole inches into compact Ft + In string (e.g., 72 -> 6'L or 66 -> 5'6"L)
