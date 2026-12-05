@@ -67,8 +67,6 @@ export default function CostingSummary({
   const rawSubtotal = baseWoodCost + secWoodCost + addonsTotal + packagingCost;
   const rawInclGst = rawSubtotal * 1.18;
   const finalQuotePrice = rawInclGst > 0 ? Math.ceil(rawInclGst / 1000) * 1000 : 0;
-  const adjustedExGst = finalQuotePrice > 0 ? finalQuotePrice / 1.18 : 0;
-  const gstAmount = finalQuotePrice - adjustedExGst;
 
   // 5. Configurable Shipping % on GST-Inclusive Product Quote
   const cleanShipPct = Math.max(0, parseFloat(shippingPercent) || 0);
@@ -151,18 +149,12 @@ export default function CostingSummary({
               {finalQuotePrice > 0 && (
                 <>
                   <div className="pt-2 border-t border-[#f0eae1] flex justify-between items-center text-xs">
-                    <span className="text-[#746b61]">Taxable Value (Ex-GST)</span>
-                    <span className="font-semibold text-[#4a433b]">
-                      ₹{Math.round(adjustedExGst).toLocaleString()}
+                    <span className="text-[#5c5349] font-medium">Product Quote (Incl. 18% GST)</span>
+                    <span className="font-bold text-[#171512] tabular-nums">
+                      ₹{finalQuotePrice.toLocaleString()}
                     </span>
                   </div>
                   <div className="flex justify-between items-center text-xs">
-                    <span className="text-[#746b61]">GST (18%)</span>
-                    <span className="font-semibold text-[#4a433b]">
-                      + ₹{Math.round(gstAmount).toLocaleString()}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center text-xs pt-1 border-t border-[#f0eae1]">
                     <span className="text-[#5c5349] font-medium">
                       Shipping ({cleanShipPct}%)
                     </span>
@@ -174,25 +166,19 @@ export default function CostingSummary({
               )}
             </div>
 
-            {/* FINAL QUOTE PRICE BOX */}
+            {/* FINAL PRICE AFTER SHIPPING BOX */}
             <div className="bg-[#faf8f5] border border-[#dcd3c9] rounded-lg p-5 text-center">
               <p className="text-[10px] font-bold uppercase tracking-widest text-[#746b61] mb-1">
-                Estimated Quote (Incl. 18% GST)
+                Final Price (Incl. GST &amp; {cleanShipPct}% Shipping)
               </p>
-              <p className="text-3xl font-extrabold text-[#171512] tracking-tight">
-                ₹{finalQuotePrice.toLocaleString()}
+              <p className="text-3xl font-extrabold text-[#171512] tracking-tight tabular-nums">
+                ₹{totalWithShipping.toLocaleString()}
               </p>
               {finalQuotePrice > 0 && (
-                <p className="text-xs font-bold text-[#171512] mt-1.5 tabular-nums">
-                  With Shipping ({cleanShipPct}%): ₹{totalWithShipping.toLocaleString()}
+                <p className="text-[11px] font-medium text-[#5c5349] mt-1.5 tabular-nums">
+                  Product: ₹{finalQuotePrice.toLocaleString()} + Shipping: ₹{shippingCost.toLocaleString()}
                 </p>
               )}
-              <p className="text-[11px] font-medium text-[#5c5349] mt-1">
-                Ex-GST: ₹{Math.round(adjustedExGst).toLocaleString()} • GST: ₹{Math.round(gstAmount).toLocaleString()}
-              </p>
-              <p className="text-[10px] italic text-[#746b61] mt-0.5">
-                Product quote rounded up to nearest ₹1,000
-              </p>
             </div>
 
             {/* SUBTLE LAST CONFIGURED PRICE & LAST 3 CHANGES */}

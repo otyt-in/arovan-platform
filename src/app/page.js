@@ -255,7 +255,7 @@ export default function Home() {
     setPendingUploads(prev => [...prev, newUrl]);
   };
 
-  // --- LIVE DYNAMIC ERP PRICE CALCULATOR (WITH 18% REVERSE-GST ROUNDING) ---
+  // --- LIVE DYNAMIC ERP PRICE CALCULATOR (WITH 18% REVERSE-GST ROUNDING + SHIPPING %) ---
   const calculateDynamicPrice = (product) => {
     const cft = parseFloat(product.wood_cft) || 0;
     const mult = parseFloat(product.multiplier) || 0;
@@ -289,9 +289,11 @@ export default function Home() {
     const rawSubtotal = baseWoodCost + secWoodCost + addonsCost + packagingCost;
     const rawInclGst = rawSubtotal * 1.18;
     const quotePrice = rawInclGst > 0 ? Math.ceil(rawInclGst / 1000) * 1000 : 0;
-    const exGstPrice = quotePrice > 0 ? Math.round(quotePrice / 1.18) : 0;
+    const cleanShipPct = Math.max(0, parseFloat(shippingPercent) || 0);
+    const shippingCost = quotePrice > 0 ? Math.round((quotePrice * cleanShipPct) / 100) : 0;
+    const totalPrice = quotePrice + shippingCost;
 
-    return { quotePrice, exGstPrice };
+    return { quotePrice, shippingCost, totalPrice };
   };
 
   // --- FORM ACTIONS ---
@@ -816,7 +818,7 @@ export default function Home() {
                 <h2 className="font-serif text-xl text-[#171512]">Product Library</h2>
                 {!defaultHidePrices && lastSyncTime && (
                   <p className="text-[11px] text-[#746b61] mt-0.5">
-                    Live Pricing Synced (Incl. 18% GST): <span className="font-semibold">{lastSyncTime}</span>
+                    Live Pricing Synced (Incl. 18% GST + {shippingPercent}% Shipping): <span className="font-semibold">{lastSyncTime}</span>
                   </p>
                 )}
               </div>
@@ -886,7 +888,7 @@ export default function Home() {
 
                             const seaterNum = item.seater ? parseInt(item.seater, 10) : null;
 
-                            const { quotePrice, exGstPrice } = calculateDynamicPrice(item);
+                            const { quotePrice, shippingCost, totalPrice } = calculateDynamicPrice(item);
                             const historyList = Array.isArray(item.price_history)
                               ? item.price_history
                               : [];
@@ -964,12 +966,12 @@ export default function Home() {
                                           </span>
                                         ) : (
                                           <div className="text-right leading-tight">
-                                            <span className="block text-base font-extrabold text-[#171512]">
-                                              ₹{quotePrice.toLocaleString()}
+                                            <span className="block text-base font-extrabold text-[#171512] tabular-nums">
+                                              ₹{totalPrice.toLocaleString()}
                                             </span>
-                                            {quotePrice > 0 && (
-                                              <span className="block text-[10px] font-medium text-[#746b61]">
-                                                Ex-GST: ₹{exGstPrice.toLocaleString()}
+                                            {quotePrice > 0 && shippingCost > 0 && (
+                                              <span className="block text-[10px] font-medium text-[#746b61] tabular-nums">
+                                                ₹{quotePrice.toLocaleString()} + ₹{shippingCost.toLocaleString()} ship
                                               </span>
                                             )}
                                             {prevQuotePrice > 0 && prevQuotePrice !== quotePrice && (
