@@ -4,6 +4,7 @@ export default function CostingSummary({
   formData,
   woodMaster,
   addonsMaster,
+  shippingPercent = 5,
   onSave,
   onReset,
   isClientView
@@ -62,14 +63,19 @@ export default function CostingSummary({
   // 3. Packaging Cost (Direct Lump Sum ₹)
   const packagingCost = parseFloat(formData.packagingCost) || 0;
 
-  // 4. Reverse-GST Rounding (18% GST)
+  // 4. Reverse-GST Rounding (18% GST) on Product + Packaging
   const rawSubtotal = baseWoodCost + secWoodCost + addonsTotal + packagingCost;
   const rawInclGst = rawSubtotal * 1.18;
   const finalQuotePrice = rawInclGst > 0 ? Math.ceil(rawInclGst / 1000) * 1000 : 0;
   const adjustedExGst = finalQuotePrice > 0 ? finalQuotePrice / 1.18 : 0;
   const gstAmount = finalQuotePrice - adjustedExGst;
 
-  // 5. Recent Price Change Log (Last 3)
+  // 5. Configurable Shipping % on GST-Inclusive Product Quote
+  const cleanShipPct = Math.max(0, parseFloat(shippingPercent) || 0);
+  const shippingCost = finalQuotePrice > 0 ? Math.round((finalQuotePrice * cleanShipPct) / 100) : 0;
+  const totalWithShipping = finalQuotePrice + shippingCost;
+
+  // 6. Recent Price Change Log (Last 3)
   const priceHistory = Array.isArray(formData.priceHistory) ? formData.priceHistory.slice(0, 3) : [];
   const lastSavedPrice = parseFloat(formData.lastConfiguredPrice) || 0;
 
@@ -156,6 +162,14 @@ export default function CostingSummary({
                       + ₹{Math.round(gstAmount).toLocaleString()}
                     </span>
                   </div>
+                  <div className="flex justify-between items-center text-xs pt-1 border-t border-[#f0eae1]">
+                    <span className="text-[#5c5349] font-medium">
+                      Shipping ({cleanShipPct}%)
+                    </span>
+                    <span className="font-bold text-[#171512] tabular-nums">
+                      + ₹{shippingCost.toLocaleString()}
+                    </span>
+                  </div>
                 </>
               )}
             </div>
@@ -168,11 +182,16 @@ export default function CostingSummary({
               <p className="text-3xl font-extrabold text-[#171512] tracking-tight">
                 ₹{finalQuotePrice.toLocaleString()}
               </p>
-              <p className="text-[11px] font-medium text-[#5c5349] mt-1.5">
+              {finalQuotePrice > 0 && (
+                <p className="text-xs font-bold text-[#171512] mt-1.5 tabular-nums">
+                  With Shipping ({cleanShipPct}%): ₹{totalWithShipping.toLocaleString()}
+                </p>
+              )}
+              <p className="text-[11px] font-medium text-[#5c5349] mt-1">
                 Ex-GST: ₹{Math.round(adjustedExGst).toLocaleString()} • GST: ₹{Math.round(gstAmount).toLocaleString()}
               </p>
               <p className="text-[10px] italic text-[#746b61] mt-0.5">
-                Rounded up to nearest ₹1,000
+                Product quote rounded up to nearest ₹1,000
               </p>
             </div>
 

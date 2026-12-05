@@ -72,6 +72,8 @@ export default function Settings({
   addonsMaster,
   categoryWoodRules,
   productLibrary,
+  shippingPercent = 5,
+  onShippingPercentChange,
   refreshData
 }) {
   const [unlocked, setUnlocked] = useState(false);
@@ -101,6 +103,13 @@ export default function Settings({
   const [bulkTargetId, setBulkTargetId] = useState('');
   const [bulkPercent, setBulkPercent] = useState('');
   const [bulkRunning, setBulkRunning] = useState(false);
+
+  // Configurable Shipping % state
+  const [shipPctDraft, setShipPctDraft] = useState(String(shippingPercent ?? 5));
+
+  useEffect(() => {
+    setShipPctDraft(String(shippingPercent ?? 5));
+  }, [shippingPercent]);
 
   const categoryNames =
     categories.length > 0
@@ -196,6 +205,20 @@ export default function Settings({
       alert('Incorrect Admin PIN. Access Denied.');
       setPinInput('');
     }
+  };
+
+  // --- SHIPPING % HANDLER ---
+  const handleSaveShippingRate = (e) => {
+    e.preventDefault();
+    const parsed = parseFloat(shipPctDraft);
+    if (isNaN(parsed) || parsed < 0) {
+      alert('Please enter a valid shipping percentage (0 or higher).');
+      return;
+    }
+    if (onShippingPercentChange) {
+      onShippingPercentChange(parsed);
+    }
+    alert(`Shipping rate updated to ${parsed}%.`);
   };
 
   // --- CATEGORY MASTER HANDLERS ---
@@ -404,6 +427,11 @@ export default function Settings({
   const handleSaveAll = async () => {
     setSaving(true);
     try {
+      const parsedShip = parseFloat(shipPctDraft);
+      if (!isNaN(parsedShip) && parsedShip >= 0 && onShippingPercentChange) {
+        onShippingPercentChange(parsedShip);
+      }
+
       // 1. Save Categories safely (handles name swaps without unique constraint collision)
       const validCats = categories
         .map((c, idx) => ({
@@ -1447,9 +1475,45 @@ export default function Settings({
         </div>
       )}
 
-      {/* TAB 4: BULK % PRICE ADJUSTMENT */}
+      {/* TAB 4: BULK % PRICE ADJUSTMENT + CONFIGURABLE SHIPPING % */}
       {activeTab === 'bulk' && (
-        <div className="p-6 space-y-5">
+        <div className="p-6 space-y-6">
+          {/* Configurable Shipping % Card */}
+          <form
+            onSubmit={handleSaveShippingRate}
+            className="bg-[#faf8f5] p-5 rounded-lg border border-[#e1d8cd] flex flex-col sm:flex-row sm:items-end justify-between gap-4"
+          >
+            <div>
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#171512]">
+                Shipping Rate (%)
+              </h3>
+              <p className="text-xs text-[#5c5349] mt-1">
+                Default is <strong>5%</strong> of the GST-inclusive quote. Increase here anytime if freight/handling costs rise.
+              </p>
+            </div>
+            <div className="flex items-center gap-2.5 shrink-0">
+              <div className="relative w-28">
+                <input
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  value={shipPctDraft}
+                  onChange={(e) => setShipPctDraft(e.target.value)}
+                  className="w-full h-10 pl-3 pr-7 text-xs font-bold bg-white border border-[#dcd3c9] rounded-md focus:outline-none focus:border-[#171512]"
+                />
+                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-[#746b61]">
+                  %
+                </span>
+              </div>
+              <button
+                type="submit"
+                className="h-10 px-4 bg-[#171512] text-white text-xs font-bold uppercase tracking-wider rounded-md hover:bg-black transition"
+              >
+                Update %
+              </button>
+            </div>
+          </form>
+
           <div className="p-3 bg-[#f4f1eb] rounded-md text-xs text-[#5c5349] leading-relaxed">
             Use this tool when material costs rise (e.g. <strong>Fabric + Cushion +12%</strong>) or when adjusting an entire category. Every updated product automatically logs its previous price.
           </div>

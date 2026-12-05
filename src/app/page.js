@@ -20,6 +20,8 @@ const FALLBACK_PREFIXES = {
   'Custom': 'CUS'
 };
 
+const SHIPPING_STORAGE_KEY = 'arovan_shipping_pct';
+
 // ROLE-BASED ACCESS LISTS (Lowercase)
 const ADMIN_EMAILS = ['arovan011@gmail.com', 'blrstore_admin@arovan.in'];
 const FREELANCER_EMAILS = ['freelancer@arovan.com'];
@@ -51,6 +53,7 @@ export default function Home() {
   const [addonsMaster, setAddonsMaster] = useState([]);
   const [categoryWoodRules, setCategoryWoodRules] = useState([]);
   const [productLibrary, setProductLibrary] = useState([]);
+  const [shippingPercent, setShippingPercent] = useState(5);
   const [dataLoading, setDataLoading] = useState(false);
   const [lastSyncTime, setLastSyncTime] = useState('');
 
@@ -89,6 +92,28 @@ export default function Home() {
     lastConfiguredPrice: 0,
     priceHistory: []
   });
+
+  // Load persisted shipping percentage on mount
+  useEffect(() => {
+    try {
+      const savedPct = localStorage.getItem(SHIPPING_STORAGE_KEY);
+      if (savedPct !== null && !isNaN(parseFloat(savedPct))) {
+        setShippingPercent(Math.max(0, parseFloat(savedPct)));
+      }
+    } catch {
+      // Ignore storage errors in restricted contexts
+    }
+  }, []);
+
+  const handleShippingPercentChange = (nextPct) => {
+    const clean = Math.max(0, parseFloat(nextPct) || 0);
+    setShippingPercent(clean);
+    try {
+      localStorage.setItem(SHIPPING_STORAGE_KEY, String(clean));
+    } catch {
+      // Ignore storage errors
+    }
+  };
 
   // Determine User Role
   const userEmail = session?.user?.email?.toLowerCase() || '';
@@ -772,6 +797,7 @@ export default function Home() {
                   formData={formData}
                   woodMaster={woodMaster}
                   addonsMaster={addonsMaster}
+                  shippingPercent={shippingPercent}
                   onSave={handleSaveProduct}
                   onReset={handleResetForm}
                   isClientView={clientViewMode}
@@ -1070,6 +1096,8 @@ export default function Home() {
             addonsMaster={addonsMaster}
             categoryWoodRules={categoryWoodRules}
             productLibrary={productLibrary}
+            shippingPercent={shippingPercent}
+            onShippingPercentChange={handleShippingPercentChange}
             refreshData={fetchAllMasterData}
           />
         )}
