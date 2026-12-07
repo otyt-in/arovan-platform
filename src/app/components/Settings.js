@@ -73,7 +73,8 @@ export default function Settings({
   categoryWoodRules,
   productLibrary,
   shippingPercent = 5,
-  onShippingPercentChange,
+  minShippingCap = 1300,
+  onShippingConfigChange,
   refreshData
 }) {
   const [unlocked, setUnlocked] = useState(false);
@@ -104,12 +105,17 @@ export default function Settings({
   const [bulkPercent, setBulkPercent] = useState('');
   const [bulkRunning, setBulkRunning] = useState(false);
 
-  // Configurable Shipping % state
+  // Configurable Shipping % & Min Cap states
   const [shipPctDraft, setShipPctDraft] = useState(String(shippingPercent ?? 5));
+  const [minCapDraft, setMinCapDraft] = useState(String(minShippingCap ?? 1300));
 
   useEffect(() => {
     setShipPctDraft(String(shippingPercent ?? 5));
   }, [shippingPercent]);
+
+  useEffect(() => {
+    setMinCapDraft(String(minShippingCap ?? 1300));
+  }, [minShippingCap]);
 
   const categoryNames =
     categories.length > 0
@@ -207,18 +213,34 @@ export default function Settings({
     }
   };
 
-  // --- SHIPPING % HANDLER ---
+  // --- SHIPPING % & MIN CAP HANDLER ---
+  const applyShippingDraft = () => {
+    const parsedPct = parseFloat(shipPctDraft);
+    const parsedCap = parseFloat(minCapDraft);
+    if (isNaN(parsedPct) || parsedPct < 0) {
+      alert('Please enter a valid shipping percentage (0 or higher).');
+      return false;
+    }
+    if (isNaN(parsedCap) || parsedCap < 0) {
+      alert('Please enter a valid minimum shipping amount (0 or higher).');
+      return false;
+    }
+    if (onShippingConfigChange) {
+      onShippingConfigChange({
+        shippingPercent: parsedPct,
+        minShippingCap: parsedCap
+      });
+    }
+    return true;
+  };
+
   const handleSaveShippingRate = (e) => {
     e.preventDefault();
-    const parsed = parseFloat(shipPctDraft);
-    if (isNaN(parsed) || parsed < 0) {
-      alert('Please enter a valid shipping percentage (0 or higher).');
-      return;
+    if (applyShippingDraft()) {
+      alert(
+        `Shipping updated to ${parseFloat(shipPctDraft)}% with a ₹${parseFloat(minCapDraft).toLocaleString()} minimum cap.`
+      );
     }
-    if (onShippingPercentChange) {
-      onShippingPercentChange(parsed);
-    }
-    alert(`Shipping rate updated to ${parsed}%.`);
   };
 
   // --- CATEGORY MASTER HANDLERS ---
@@ -427,10 +449,7 @@ export default function Settings({
   const handleSaveAll = async () => {
     setSaving(true);
     try {
-      const parsedShip = parseFloat(shipPctDraft);
-      if (!isNaN(parsedShip) && parsedShip >= 0 && onShippingPercentChange) {
-        onShippingPercentChange(parsedShip);
-      }
+      applyShippingDraft();
 
       // 1. Save Categories safely (handles name swaps without unique constraint collision)
       const validCats = categories
@@ -1475,41 +1494,66 @@ export default function Settings({
         </div>
       )}
 
-      {/* TAB 4: BULK % PRICE ADJUSTMENT + CONFIGURABLE SHIPPING % */}
+      {/* TAB 4: SHIPPING CONFIG + BULK % PRICE ADJUSTMENT */}
       {activeTab === 'bulk' && (
         <div className="p-6 space-y-6">
-          {/* Configurable Shipping % Card */}
+          {/* Configurable Shipping % & Minimum Cap Card */}
           <form
             onSubmit={handleSaveShippingRate}
-            className="bg-[#faf8f5] p-5 rounded-lg border border-[#e1d8cd] flex flex-col sm:flex-row sm:items-end justify-between gap-4"
+            className="bg-[#faf8f5] p-5 rounded-lg border border-[#e1d8cd] flex flex-col lg:flex-row lg:items-end justify-between gap-4"
           >
             <div>
               <h3 className="text-xs font-bold uppercase tracking-wider text-[#171512]">
-                Shipping Rate (%)
+                Shipping Rate (%) &amp; Minimum Cap (₹)
               </h3>
               <p className="text-xs text-[#5c5349] mt-1">
-                Default is <strong>5%</strong> of the GST-inclusive quote. Increase here anytime if freight/handling costs rise.
+                Calculates <strong>max(Min Cap, % of GST-inclusive quote)</strong>, then rounds final price up to nearest ₹1,000.
               </p>
             </div>
-            <div className="flex items-center gap-2.5 shrink-0">
-              <div className="relative w-28">
-                <input
-                  type="number"
-                  step="0.1"
-                  min="0"
-                  value={shipPctDraft}
-                  onChange={(e) => setShipPctDraft(e.target.value)}
-                  className="w-full h-10 pl-3 pr-7 text-xs font-bold bg-white border border-[#dcd3c9] rounded-md focus:outline-none focus:border-[#171512]"
-                />
-                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-[#746b61]">
-                  %
-                </span>
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-[#746b61] mb-1">
+                  Shipping %
+                </label>
+                <div className="relative w-24">
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    value={shipPctDraft}
+                    onChange={(e) => setShipPctDraft(e.target.value)}
+                    className="w-full h-10 pl-3 pr-7 text-xs font-bold bg-white border border-[#dcd3c9] rounded-md focus:outline-none focus:border-[#171512]"
+                  />
+                  <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-[#746b61]">
+                    %
+                  </span>
+                </div>
               </div>
+
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-[#746b61] mb-1">
+                  Min Shipping (₹)
+                </label>
+                <div className="relative w-28">
+                  <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-[#746b61]">
+                    ₹
+                  </span>
+                  <input
+                    type="number"
+                    step="10"
+                    min="0"
+                    value={minCapDraft}
+                    onChange={(e) => setMinCapDraft(e.target.value)}
+                    className="w-full h-10 pl-6 pr-2.5 text-xs font-bold bg-white border border-[#dcd3c9] rounded-md focus:outline-none focus:border-[#171512]"
+                  />
+                </div>
+              </div>
+
               <button
                 type="submit"
                 className="h-10 px-4 bg-[#171512] text-white text-xs font-bold uppercase tracking-wider rounded-md hover:bg-black transition"
               >
-                Update %
+                Update Shipping
               </button>
             </div>
           </form>

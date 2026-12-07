@@ -20,7 +20,8 @@ const FALLBACK_PREFIXES = {
   'Custom': 'CUS'
 };
 
-const SHIPPING_STORAGE_KEY = 'arovan_shipping_pct';
+const SHIPPING_PCT_KEY = 'arovan_shipping_pct';
+const SHIPPING_MIN_CAP_KEY = 'arovan_shipping_min_cap';
 
 // ROLE-BASED ACCESS LISTS (Lowercase)
 const ADMIN_EMAILS = ['arovan011@gmail.com', 'blrstore_admin@arovan.in'];
@@ -54,6 +55,7 @@ export default function Home() {
   const [categoryWoodRules, setCategoryWoodRules] = useState([]);
   const [productLibrary, setProductLibrary] = useState([]);
   const [shippingPercent, setShippingPercent] = useState(5);
+  const [minShippingCap, setMinShippingCap] = useState(1300);
   const [dataLoading, setDataLoading] = useState(false);
   const [lastSyncTime, setLastSyncTime] = useState('');
 
@@ -93,23 +95,30 @@ export default function Home() {
     priceHistory: []
   });
 
-  // Load persisted shipping percentage on mount
+  // Load persisted shipping config on mount
   useEffect(() => {
     try {
-      const savedPct = localStorage.getItem(SHIPPING_STORAGE_KEY);
+      const savedPct = localStorage.getItem(SHIPPING_PCT_KEY);
       if (savedPct !== null && !isNaN(parseFloat(savedPct))) {
         setShippingPercent(Math.max(0, parseFloat(savedPct)));
+      }
+      const savedCap = localStorage.getItem(SHIPPING_MIN_CAP_KEY);
+      if (savedCap !== null && !isNaN(parseFloat(savedCap))) {
+        setMinShippingCap(Math.max(0, parseFloat(savedCap)));
       }
     } catch {
       // Ignore storage errors in restricted contexts
     }
   }, []);
 
-  const handleShippingPercentChange = (nextPct) => {
-    const clean = Math.max(0, parseFloat(nextPct) || 0);
-    setShippingPercent(clean);
+  const handleShippingConfigChange = ({ shippingPercent: nextPct, minShippingCap: nextCap }) => {
+    const cleanPct = Math.max(0, parseFloat(nextPct) || 0);
+    const cleanCap = Math.max(0, parseFloat(nextCap) || 0);
+    setShippingPercent(cleanPct);
+    setMinShippingCap(cleanCap);
     try {
-      localStorage.setItem(SHIPPING_STORAGE_KEY, String(clean));
+      localStorage.setItem(SHIPPING_PCT_KEY, String(cleanPct));
+      localStorage.setItem(SHIPPING_MIN_CAP_KEY, String(cleanCap));
     } catch {
       // Ignore storage errors
     }
@@ -255,7 +264,7 @@ export default function Home() {
     setPendingUploads(prev => [...prev, newUrl]);
   };
 
-  // --- LIVE DYNAMIC ERP PRICE CALCULATOR (WITH 18% REVERSE-GST ROUNDING + SHIPPING %) ---
+  // --- LIVE DYNAMIC ERP PRICE CALCULATOR (18% GST + SHIPPING W/ MIN CAP + NEAREST ₹1,000) ---
   const calculateDynamicPrice = (product) => {
     const cft = parseFloat(product.wood_cft) || 0;
     const mult = parseFloat(product.multiplier) || 0;
@@ -289,9 +298,13 @@ export default function Home() {
     const rawSubtotal = baseWoodCost + secWoodCost + addonsCost + packagingCost;
     const rawInclGst = rawSubtotal * 1.18;
     const quotePrice = rawInclGst > 0 ? Math.ceil(rawInclGst / 1000) * 1000 : 0;
+
     const cleanShipPct = Math.max(0, parseFloat(shippingPercent) || 0);
-    const shippingCost = quotePrice > 0 ? Math.round((quotePrice * cleanShipPct) / 100) : 0;
-    const totalPrice = quotePrice + shippingCost;
+    const cleanMinCap = Math.max(0, parseFloat(minShippingCap) || 0);
+    const pctShipping = Math.round((quotePrice * cleanShipPct) / 100);
+    const shippingCost = quotePrice > 0 ? Math.max(cleanMinCap, pctShipping) : 0;
+    const rawTotal = quotePrice + shippingCost;
+    const totalPrice = rawTotal > 0 ? Math.ceil(rawTotal / 1000) * 1000 : 0;
 
     return { quotePrice, shippingCost, totalPrice };
   };
@@ -800,6 +813,7 @@ export default function Home() {
                   woodMaster={woodMaster}
                   addonsMaster={addonsMaster}
                   shippingPercent={shippingPercent}
+                  minShippingCap={minShippingCap}
                   onSave={handleSaveProduct}
                   onReset={handleResetForm}
                   isClientView={clientViewMode}
@@ -818,7 +832,7 @@ export default function Home() {
                 <h2 className="font-serif text-xl text-[#171512]">Product Library</h2>
                 {!defaultHidePrices && lastSyncTime && (
                   <p className="text-[11px] text-[#746b61] mt-0.5">
-                    Live Pricing Synced (Incl. 18% GST + {shippingPercent}% Shipping): <span className="font-semibold">{lastSyncTime}</span>
+                    Live Pricing Synced ({shippingPercent}% ship, min ₹{minShippingCap.toLocaleString()}): <span className="font-semibold">{lastSyncTime}</span>
                   </p>
                 )}
               </div>
@@ -888,11 +902,7 @@ export default function Home() {
 
                             const seaterNum = item.seater ? parseInt(item.seater, 10) : null;
 
-                            const { quotePrice, shippingCost, totalPrice } = calculateDynamicPrice(item);
-                            const historyList = Array.isArray(item.price_history)
-                              ? item.price_history
-                              : [];
-                            const prevQuotePrice = historyList[0]?.prev_price || 0;
+                            const { totalPrice } = calculateDynamicPrice(item);
 
                             const isCardPriceHidden = defaultHidePrices && !revealedPrices[item.sku];
 
@@ -959,27 +969,15 @@ export default function Home() {
                                         {item.sku}
                                       </span>
 
-                                      <div className="flex items-start gap-1.5">
+                                      <div className="flex items-center gap-1.5">
                                         {isCardPriceHidden ? (
                                           <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 bg-[#faf8f5] border border-[#dcd3c9] text-[#5c5349] rounded-full">
                                             Exquisite Craft
                                           </span>
                                         ) : (
-                                          <div className="text-right leading-tight">
-                                            <span className="block text-base font-extrabold text-[#171512] tabular-nums">
-                                              ₹{totalPrice.toLocaleString()}
-                                            </span>
-                                            {quotePrice > 0 && shippingCost > 0 && (
-                                              <span className="block text-[10px] font-medium text-[#746b61] tabular-nums">
-                                                ₹{quotePrice.toLocaleString()} + ₹{shippingCost.toLocaleString()} ship
-                                              </span>
-                                            )}
-                                            {prevQuotePrice > 0 && prevQuotePrice !== quotePrice && (
-                                              <span className="block text-[9px] text-[#9a8e80] mt-0.5">
-                                                Prev: ₹{Number(prevQuotePrice).toLocaleString()}
-                                              </span>
-                                            )}
-                                          </div>
+                                          <span className="text-base font-extrabold text-[#171512] tabular-nums">
+                                            ₹{totalPrice.toLocaleString()}
+                                          </span>
                                         )}
 
                                         {/* Per-product eye toggle when in Client View */}
@@ -1099,7 +1097,8 @@ export default function Home() {
             categoryWoodRules={categoryWoodRules}
             productLibrary={productLibrary}
             shippingPercent={shippingPercent}
-            onShippingPercentChange={handleShippingPercentChange}
+            minShippingCap={minShippingCap}
+            onShippingConfigChange={handleShippingConfigChange}
             refreshData={fetchAllMasterData}
           />
         )}

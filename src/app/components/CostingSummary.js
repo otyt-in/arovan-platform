@@ -5,6 +5,7 @@ export default function CostingSummary({
   woodMaster,
   addonsMaster,
   shippingPercent = 5,
+  minShippingCap = 1300,
   onSave,
   onReset,
   isClientView
@@ -68,10 +69,14 @@ export default function CostingSummary({
   const rawInclGst = rawSubtotal * 1.18;
   const finalQuotePrice = rawInclGst > 0 ? Math.ceil(rawInclGst / 1000) * 1000 : 0;
 
-  // 5. Configurable Shipping % on GST-Inclusive Product Quote
+  // 5. Configurable Shipping % with Min Cap, then rounded up to nearest ₹1,000
   const cleanShipPct = Math.max(0, parseFloat(shippingPercent) || 0);
-  const shippingCost = finalQuotePrice > 0 ? Math.round((finalQuotePrice * cleanShipPct) / 100) : 0;
-  const totalWithShipping = finalQuotePrice + shippingCost;
+  const cleanMinCap = Math.max(0, parseFloat(minShippingCap) || 0);
+  const pctShipping = Math.round((finalQuotePrice * cleanShipPct) / 100);
+  const shippingCost = finalQuotePrice > 0 ? Math.max(cleanMinCap, pctShipping) : 0;
+  const rawTotalWithShipping = finalQuotePrice + shippingCost;
+  const totalWithShipping =
+    rawTotalWithShipping > 0 ? Math.ceil(rawTotalWithShipping / 1000) * 1000 : 0;
 
   // 6. Recent Price Change Log (Last 3)
   const priceHistory = Array.isArray(formData.priceHistory) ? formData.priceHistory.slice(0, 3) : [];
@@ -156,7 +161,7 @@ export default function CostingSummary({
                   </div>
                   <div className="flex justify-between items-center text-xs">
                     <span className="text-[#5c5349] font-medium">
-                      Shipping ({cleanShipPct}%)
+                      Shipping ({cleanShipPct}%, min ₹{cleanMinCap.toLocaleString()})
                     </span>
                     <span className="font-bold text-[#171512] tabular-nums">
                       + ₹{shippingCost.toLocaleString()}
@@ -166,10 +171,10 @@ export default function CostingSummary({
               )}
             </div>
 
-            {/* FINAL PRICE AFTER SHIPPING BOX */}
+            {/* FINAL PRICE BOX */}
             <div className="bg-[#faf8f5] border border-[#dcd3c9] rounded-lg p-5 text-center">
               <p className="text-[10px] font-bold uppercase tracking-widest text-[#746b61] mb-1">
-                Final Price (Incl. GST &amp; {cleanShipPct}% Shipping)
+                FINAL PRICE
               </p>
               <p className="text-3xl font-extrabold text-[#171512] tracking-tight tabular-nums">
                 ₹{totalWithShipping.toLocaleString()}
@@ -179,6 +184,9 @@ export default function CostingSummary({
                   Product: ₹{finalQuotePrice.toLocaleString()} + Shipping: ₹{shippingCost.toLocaleString()}
                 </p>
               )}
+              <p className="text-[10px] italic text-[#746b61] mt-0.5">
+                Rounded up to nearest ₹1,000
+              </p>
             </div>
 
             {/* SUBTLE LAST CONFIGURED PRICE & LAST 3 CHANGES */}
