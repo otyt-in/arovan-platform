@@ -68,6 +68,7 @@ export default function CostingSummary({
   const rawSubtotal = baseWoodCost + secWoodCost + addonsTotal + packagingCost;
   const rawInclGst = rawSubtotal * 1.18;
   const finalQuotePrice = rawInclGst > 0 ? Math.ceil(rawInclGst / 1000) * 1000 : 0;
+  const exGstPrice = finalQuotePrice > 0 ? Math.round(finalQuotePrice / 1.18) : 0;
 
   // 5. Configurable Shipping % with Min Cap, then rounded up to nearest ₹1,000
   const cleanShipPct = Math.max(0, parseFloat(shippingPercent) || 0);
@@ -180,9 +181,14 @@ export default function CostingSummary({
                 ₹{totalWithShipping.toLocaleString()}
               </p>
               {finalQuotePrice > 0 && (
-                <p className="text-[11px] font-medium text-[#5c5349] mt-1.5 tabular-nums">
-                  Product: ₹{finalQuotePrice.toLocaleString()} + Shipping: ₹{shippingCost.toLocaleString()}
-                </p>
+                <>
+                  <p className="text-xs font-semibold text-[#4a433b] mt-1 tabular-nums">
+                    Ex-GST: ₹{exGstPrice.toLocaleString()}
+                  </p>
+                  <p className="text-[11px] font-medium text-[#5c5349] mt-1 tabular-nums">
+                    Product: ₹{finalQuotePrice.toLocaleString()} + Shipping: ₹{shippingCost.toLocaleString()}
+                  </p>
+                </>
               )}
               <p className="text-[10px] italic text-[#746b61] mt-0.5">
                 Rounded up to nearest ₹1,000

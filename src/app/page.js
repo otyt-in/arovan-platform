@@ -298,6 +298,7 @@ export default function Home() {
     const rawSubtotal = baseWoodCost + secWoodCost + addonsCost + packagingCost;
     const rawInclGst = rawSubtotal * 1.18;
     const quotePrice = rawInclGst > 0 ? Math.ceil(rawInclGst / 1000) * 1000 : 0;
+    const exGstPrice = quotePrice > 0 ? Math.round(quotePrice / 1.18) : 0;
 
     const cleanShipPct = Math.max(0, parseFloat(shippingPercent) || 0);
     const cleanMinCap = Math.max(0, parseFloat(minShippingCap) || 0);
@@ -306,7 +307,7 @@ export default function Home() {
     const rawTotal = quotePrice + shippingCost;
     const totalPrice = rawTotal > 0 ? Math.ceil(rawTotal / 1000) * 1000 : 0;
 
-    return { quotePrice, shippingCost, totalPrice };
+    return { quotePrice, exGstPrice, shippingCost, totalPrice };
   };
 
   // --- FORM ACTIONS ---
@@ -902,7 +903,7 @@ export default function Home() {
 
                             const seaterNum = item.seater ? parseInt(item.seater, 10) : null;
 
-                            const { totalPrice } = calculateDynamicPrice(item);
+                            const { exGstPrice, totalPrice } = calculateDynamicPrice(item);
 
                             const isCardPriceHidden = defaultHidePrices && !revealedPrices[item.sku];
 
@@ -969,15 +970,22 @@ export default function Home() {
                                         {item.sku}
                                       </span>
 
-                                      <div className="flex items-center gap-1.5">
+                                      <div className="flex items-start gap-1.5">
                                         {isCardPriceHidden ? (
                                           <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 bg-[#faf8f5] border border-[#dcd3c9] text-[#5c5349] rounded-full">
                                             Exquisite Craft
                                           </span>
                                         ) : (
-                                          <span className="text-base font-extrabold text-[#171512] tabular-nums">
-                                            ₹{totalPrice.toLocaleString()}
-                                          </span>
+                                          <div className="text-right leading-tight">
+                                            <span className="block text-base font-extrabold text-[#171512] tabular-nums">
+                                              ₹{totalPrice.toLocaleString()}
+                                            </span>
+                                            {exGstPrice > 0 && (
+                                              <span className="block text-[10px] font-medium text-[#746b61] tabular-nums">
+                                                Ex-GST: ₹{exGstPrice.toLocaleString()}
+                                              </span>
+                                            )}
+                                          </div>
                                         )}
 
                                         {/* Per-product eye toggle when in Client View */}
